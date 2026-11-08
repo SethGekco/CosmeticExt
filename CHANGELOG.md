@@ -5,6 +5,33 @@
 > other's context, so this file is the shared channel. Newest first, and always
 > say *why*: the reason is what saves the next agent.
 
+## [unreleased] — 2026-11-07
+
+### Removed — the confirmed ColorRules test lines from the live rulesmd.ini
+- Rex confirmed all four cases again on 11-07 and asked: "Please remove
+  all confirmed working tags." His list: the free CMIN cyan, the AMCV
+  starting red and cycling on deploy, war-factory yellow, the paradrop
+  palette, then "IF intentional, remove all of these." All four are
+  intended.
+  - His MCV order this time, red, yellow, cyan, comes from the cycle it
+    shares with his refineries' free miners: each miner takes the next
+    colour too.
+  - The live log's seven same-frame LightBlue free miners came from seven
+    different AI houses (houses 2-7 are all Americans), each on step two of
+    its own cycle.
+- Removed with `tools/colorrules_test.py remove --keep CIV1,Color_Cycle01`.
+  The lines were the AMCV, GAREFN, GAWEAP and AmericanParaDropSpecial ones,
+  plus `[Color_Factory]` and `[Color_DropTest]`. Backup:
+  `rulesmd.ini.bak-cosmeticext-20261107-191937`.
+- Kept: `[CIV1] ColorRules=Color_Cycle01` and `[Color_Cycle01]`. Map
+  civilians are the one case not yet seen in game, and Rex's request was
+  for confirmed tags only. A plain `remove` takes them out.
+- `--keep` is new. It makes a partial remove possible, so an unseen case
+  can stay. It refuses a kept line whose rule section would go, a name the
+  snippet never added, and a keep list that leaves nothing to remove.
+  Tested on copies of the live file: a partial remove followed by a plain
+  remove gives the same bytes as a plain remove alone.
+
 ## [unreleased] — 2026-11-01
 
 ### Seen in game — war factory, free miner, attachments and paradrop

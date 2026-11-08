@@ -23,7 +23,9 @@ and so do the colours.
 `tools/colorrules_test.py install` does exactly this to the game's
 rulesmd.ini. It makes a backup first and marks every line it adds, so
 `remove` takes out only those lines and leaves other edits alone. `status`
-says whether it is in.
+says whether it is in. `remove --keep CIV1,Color_Cycle01` takes out
+everything except those sections' lines, for a case not yet seen in game. It
+refuses if a kept line still uses a rule section that isn't kept.
 
 ```ini
 ; --- new sections ---------------------------------------------------------

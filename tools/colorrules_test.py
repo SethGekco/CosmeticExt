@@ -13,6 +13,10 @@ writing, so an edit by someone else in the meantime aborts the install.
     python3 tools/colorrules_test.py status
     python3 tools/colorrules_test.py install
     python3 tools/colorrules_test.py remove
+    python3 tools/colorrules_test.py remove --keep CIV1,Color_Cycle01
+
+`--keep` leaves the named sections' snippet lines in place, for a test that
+hasn't been seen yet; a later plain `remove` takes those out too.
 """
 
 import argparse
@@ -98,22 +102,63 @@ def install_text(text, sections):
     return '\n'.join(lines)
 
 
-def remove_text(text):
+def split_block(block):
+    """[(lowercase name, [lines])] for the sections inside the BEGIN..END block."""
+    out = []
+    for line in block:
+        m = re.match(r'\[([^\]]+)\]', line)
+        if m:
+            out.append((m.group(1).strip().lower(), [line]))
+        elif out:
+            out[-1][1].append(line)
+    return [(name, body[:len(body) - next(i for i, l in enumerate(reversed(body)) if l.strip())])
+            for name, body in out]
+
+
+def remove_text(text, keep=()):
+    """Take out the snippet, except the sections named in keep (a partial remove)."""
+    keep = {k.lower() for k in keep}
     lines = text.split('\n')
-    out, skipping = [], False
+    out, block, kept, skipping, section = [], [], [], False, None
+    found, refs = set(), set()
     for line in lines:
         if line == BEGIN:
-            skipping = True
-        elif skipping and line == END:
+            skipping, block = True, []
+        elif skipping is True and line == END:
             skipping = 'end'
+            sections = split_block(block)
+            found |= {name for name, _ in sections}
+            kept = [body for name, body in sections if name in keep]
+            if kept:
+                out.append(BEGIN)
+                for i, body in enumerate(kept):
+                    out += ([''] if i else []) + body
+                out.append(END)
+        elif skipping is True:
+            block.append(line)
         elif skipping == 'end':
             skipping = False
-            if line != '':
+            if line != '' or kept:
                 out.append(line)
-        elif not skipping and MARK not in line:
+        else:
+            m = re.match(r'\[([^\]]+)\]', line)
+            if m:
+                section = m.group(1).strip().lower()
+            if MARK in line:
+                found.add(section)
+                if section in keep:
+                    value = line.split(';', 1)[0].partition('=')[2]
+                    refs |= {v.strip().lower() for v in value.split(',')}
+                else:
+                    continue
             out.append(line)
     if skipping is True:
         raise SystemExit('BEGIN marker without END; fix rulesmd.ini by hand')
+    if keep - found:
+        raise SystemExit(f'--keep names sections the snippet did not add: {", ".join(sorted(keep - found))}')
+    dangling = (refs & found) - keep
+    if dangling:
+        raise SystemExit(f'kept lines still use {", ".join(sorted(dangling))}; keep it too')
     return '\n'.join(out)
 
 
@@ -138,6 +183,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('action', choices=('status', 'install', 'remove'))
     ap.add_argument('--game', default=GAME, help='game folder holding rulesmd.ini')
+    ap.add_argument('--keep', default='', metavar='SECTION,...',
+                    help="remove only: leave these sections' snippet lines in, such as CIV1,Color_Cycle01")
     ap.add_argument('--doc', default=DOC, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     path = os.path.join(args.game, 'rulesmd.ini')
@@ -151,7 +198,9 @@ def main(argv=None):
     else:
         if not count:
             raise SystemExit('not installed')
-        new = remove_text(text)
+        new = remove_text(text, [k.strip() for k in args.keep.split(',') if k.strip()])
+        if new == text:
+            raise SystemExit('nothing to remove: every snippet section is in --keep')
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     backup, n = f'{path}.bak-cosmeticext-{stamp}', 1
     while os.path.exists(backup):  # two runs in one second must not share a backup
