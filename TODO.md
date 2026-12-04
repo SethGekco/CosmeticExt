@@ -78,6 +78,33 @@ check each one in game before relying on it.
   frame time, then find which pass costs: the alpha pass, or the redraw of
   the area under each image. The PerfExt session knows the profiler.
 
+**How AlphaImage works, from Rex (2026-12-04, quoted as he sent it):**
+
+> "Yeah it works same as AlphaImage
+> 0-255 scale
+> Game keeps track of lighting per areas in a buffer
+> And when you apply an alphaimage=
+> Game copies that index value directly to buffer to adjust that area lighting
+> The inefficiency of that is in how its done
+> It takes lighting value and recomputes from terrain palette entry against a color table to produce the new color so from root itself all over again
+> So heavy alphaimage use gets laggy"
+
+What the decompile shows so far:
+- The first half matches, with one detail. The light buffer is the 16-bit
+  surface at `0x87E8A4`, which wraps like a ring buffer, and holds values of
+  0-255.
+- An alpha pixel isn't copied straight into it. The drawer sets
+  `light = table[light + alpha * 256]`, from a 256 x 256 table at `0x88A118`
+  that `0x420E90` builds.
+- `0x420F40` does this for every alpha shape, and `0x421350` for one area.
+  It skips screen cells marked `' '` in the 60-wide map at `0x7E2B20`. Both
+  are called from the tactical code at `0x6D3660` and `0x6D71E0`.
+- The second half, re-shading each pixel from its terrain palette entry
+  through a colour table, isn't traced yet. Follow where the `0x87E8A4`
+  values are read; 18 decompiled functions use that surface. That re-shade
+  is the likely place to cut the cost, for example by re-shading only the
+  pixels whose light value changed.
+
 **Decisions open for Rex** (sent 2026-12-04)
 1. Transparency: any level from 0 to 100%, or only 25/50/75? Does it change
    by state, such as cloaked, damaged or selected? For example,

@@ -18,6 +18,11 @@
   `0x4C1F20` decompile. It is mostly a random midpoint split, with one sine
   term on `EBolt::Random`. Six decisions are open for Rex. Nothing is built.
 - Rex kept the CIV1 test line in rulesmd.ini ("Keep for now").
+- Rex then sent an explanation of how AlphaImage lights an area and why
+  heavy use lags. It's in TODO #3, quoted. The decompile confirms the first
+  half: a 0-255 light buffer at `0x87E8A4`, combined through a 256 x 256
+  table at `0x88A118`. The re-shade from the terrain palette is not traced
+  yet.
 
 ## [unreleased] — 2026-11-07
 
