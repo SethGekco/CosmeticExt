@@ -5,6 +5,20 @@
 > other's context, so this file is the shared channel. Newest first, and always
 > say *why*: the reason is what saves the next agent.
 
+## [unreleased] — 2026-12-04
+
+### Planned — Rex's visual ideas, as TODO #3
+- Rex asked for TechnoType transparency, a hologram warp for SHPs and
+  voxels, Tesla bolt variables and transparency, new laser and trail
+  drawers, and AlphaImages that are animated and coloured, drift across the
+  map or stay on the screen. He also wants the AlphaImage lag found and
+  fixed. His words are in TODO #3 verbatim.
+- The notes record what Phobos Development Build #48 already offers, so we
+  don't duplicate it. They also record the Tesla formula as read from the
+  `0x4C1F20` decompile. It is mostly a random midpoint split, with one sine
+  term on `EBolt::Random`. Six decisions are open for Rex. Nothing is built.
+- Rex kept the CIV1 test line in rulesmd.ini ("Keep for now").
+
 ## [unreleased] — 2026-11-07
 
 ### Removed — the confirmed ColorRules test lines from the live rulesmd.ini

@@ -6,6 +6,99 @@ nothing that Rex hasn't.
 
 ---
 
+## 3. Transparency, hologram warp, Tesla, laser and trail drawers, animated colour AlphaImages — not started, decisions open
+
+Requested 2026-12-04. Verbatim:
+
+> New ideas:
+>
+> Control Transparency levels of technotypes
+> Control graphical waviness; try to resemble hologram. In theory, we could control how images of both shps and voxels appear by disorting them. Not only could we make them wiggle in a weird way, we could possibly also shift them around line by line.
+>
+> customize tesla arcs variances, transparency, etc. Teslas has some type of formula, it would be nice to list all the variables to alter it (it's some type of sin math)
+> customize laser beam behaviors; create new drawers
+> line trails; new drawers (like pixelated spray paint tool), allow transparency and allow giving the drawers weight.
+> AlphaImage is not a traditional animation, it's more of a light with an image. Typically, the image is not in color and is static. I would like to make it possible to make an alpha image animated and in color. In theory, these can be used to fabricate fog in the game (not to be confused with fog of war), forest fire smokes, radiation, etc.
+>
+> I would like to also have it so the player can have them travel across the world or stay attached to their screen. In theory, players could have a sense of being in a world with a lot of smoke. The screen is showing smoke that is transparent providing a slight fog. There can be smoke shifting in the world across the map, there can also be stuff attached to the user's screen. This will make the illusion the player is a camera looking around or something if the user likes.
+> Heavy alpha image use produces lag though, that will need to be investigated and fixed
+
+**What already exists.** The live Phobos is Development Build #48. The
+vendored Phobos docs (2026-06-26) may list tags that build doesn't have, so
+check each one in game before relying on it.
+- *Translucency.* The engine blends SHPs only at 25, 50 or 75%. Phobos uses
+  those same levels for `Translucency=` on animations, with keyframes. Phobos
+  has no translucency tag for TechnoTypes. Any other level, such as 10% or
+  60%, needs our own blending.
+- *Tesla.* Phobos weapon tags: `Bolt.Disable1-3`, `Bolt.Arcs` (default 8),
+  `Bolt.Duration` (1-31 frames, default 17), `Bolt.FollowFLH` and
+  `EBoltZAdjust`. Its LaserTrails add `Bolt.Color1-3`.
+- *Lasers and trails.* Vanilla has `LaserInnerColor`, `LaserOuterColor`,
+  `LaserOuterSpread` and `LaserDuration`; Phobos adds `IsSingleColor`. Phobos
+  LaserTrailTypes draw as `laser`, `ebolt` or `radbeam`, with `Color`,
+  `Thickness`, `FadeDuration`, `SegmentLength`, `IsHouseColor`, `IsIntense`,
+  `CloakVisible`, `Beam.Color` and `Beam.Amplitude`. There are no other
+  drawers.
+- *AlphaImage.* It is one static greyscale SHP frame
+  (`ObjectTypeClass::AlphaImage`). An `AlphaShapeClass` (array `0x88A0F0`)
+  holds `AttachedTo`, `Rect` and the image. It lights or darkens what is
+  under it; it never draws a colour of its own. Phobos stopped Ares
+  re-creating it every frame for buildings, and added
+  `WarheadParticleAlphaImageIsLightFlash` and
+  `LightFlashAlphaImageDetailLevel`.
+
+**The Tesla formula.** Read from the Ghidra decompile of the bolt drawer
+`0x4C1F20` (OpenYR/re/decomp); the builder should confirm it in a debugger.
+- It is mostly not a sine. The drawer halves each segment while the segment
+  is longer than 64 leptons, at most 8 levels deep. Each new midpoint moves
+  by a random offset of about 23/256 (9%) of the bolt's length, and that
+  offset halves at each level.
+- While a segment is longer than 102/256 (40%) of the whole bolt, the side
+  bolts branch from the main bolt's midpoint at half the offset. Below that,
+  each bolt jitters on its own.
+- The sine Rex remembers: at the first split, six values from
+  sin(`EBolt::Random` × π / 7…12) bend the first midpoint. `Random` is
+  0-255, chosen when the bolt fires, so each bolt bends differently.
+- Each level draws three z-buffered lines: two in the weapon's colour and one
+  in fixed palette colour 15. They are solid, with no transparency. A bolt
+  lives 17 frames by default.
+- So the knobs are: the split length (64), the depth (8), the offset (9%),
+  the branch threshold (40%), the six sine divisors (7-12), the third line's
+  colour, the line count and the lifetime. Transparency needs a new line
+  drawer that blends.
+
+**Engine notes for the builder**
+- SHPs draw through the engine's blitters. A blitter of our own can offset
+  each pixel row by a wave, or shift single rows (the hologram), and can
+  blend at any level (transparency). Voxels draw into a cache surface first,
+  then get blitted, so the same blitter can cover them.
+- An animated, coloured AlphaImage is a new drawer, not a change to
+  AlphaShapeClass: the engine's alpha pass only scales brightness.
+- The lag: measure it first. Count the alpha images on screen against the
+  frame time, then find which pass costs: the alpha pass, or the redraw of
+  the area under each image. The PerfExt session knows the profiler.
+
+**Decisions open for Rex** (sent 2026-12-04)
+1. Transparency: any level from 0 to 100%, or only 25/50/75? Does it change
+   by state, such as cloaked, damaged or selected? For example,
+   `[MTNK] Translucency=40`.
+2. Hologram: which settings? For example, wave height in pixels, wave length
+   in rows, speed, random row shifts (a glitch), dark scanlines and a tint.
+   Does the shadow warp too?
+3. Tesla: given the knobs above, which ones should be tags? Ours or Phobos'
+   name where Phobos already has the tag (`Bolt.Arcs`)?
+4. Laser and trail drawers: which drawers besides the spray paint? Does
+   "weight" mean thickness, or that the trail sags, falls or drifts? Our own
+   trail types in CosmeticExt, or new draw types inside Phobos'
+   LaserTrailTypes (a change to Phobos)?
+5. Animated colour AlphaImages: does the colour blend over the scene (like
+   translucent smoke) or light it (like the current AlphaImage), or either,
+   by a tag? Does world smoke drift with a wind direction and speed? Is
+   screen-attached smoke set by the map, by rules, or by a player option?
+6. Which idea first?
+
+---
+
 ## 1. Remap-colour and palette overrides (`ColorRules=`) — built 2026-10-30, first game showed three faults (fixed; games 10-31 to 11-07 confirmed every case in the test snippet except map civilians, and save/load is unseen; test lines removed 11-07 except CIV1)
 
 **Status (2026-10-30).** Built as specified below: `src/Color/`, host tests
